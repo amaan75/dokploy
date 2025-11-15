@@ -315,6 +315,8 @@ export const deployPreviewApplication = async ({
 }) => {
 	const application = await findApplicationById(applicationId);
 
+	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+
 	const deployment = await createDeploymentPreview({
 		title: titleLog,
 		description: descriptionLog,
@@ -402,6 +404,15 @@ export const deployPreviewApplication = async ({
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
 		});
+
+		await sendBuildSuccessNotifications({
+			projectName: application.environment.project.name,
+			applicationName: application.name,
+			applicationType: "preview",
+			buildLink,
+			organizationId: application.environment.project.organizationId,
+			domains: previewDeployment.domain ? [previewDeployment.domain] : [],
+		});
 	} catch (error) {
 		const comment = getIssueComment(application.name, "error", previewDomain);
 		await updateIssueComment({
@@ -412,6 +423,17 @@ export const deployPreviewApplication = async ({
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
 		});
+
+		await sendBuildErrorNotifications({
+			projectName: application.environment.project.name,
+			applicationName: application.name,
+			applicationType: "preview",
+			// @ts-ignore
+			errorMessage: error?.message || "Error building preview deployment",
+			buildLink,
+			organizationId: application.environment.project.organizationId,
+		});
+
 		throw error;
 	}
 
